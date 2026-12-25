@@ -1281,7 +1281,7 @@
               out += `<i class="tie" id="t${e.i}" style="top:${-e.at * ppb}px"></i>`;
           for (const e of ev) {
             const c = CHORD[e.chord];
-            out += `<div class="bl ${e.hand}" id="b${e.i}" style="top:${-e.at * ppb - bh / 2}px;height:${bh}px"><b>${e.hand === "L" ? c.low : e.chord}</b><small>${e.hand === "L" ? "low" : c.names}</small></div>`;
+            out += `<div class="bl ${e.hand}" id="b${e.i}" style="top:${-e.at * ppb - bh / 2}px;height:${bh}px"><b>${e.hand === "L" ? c.low : e.chord}</b><small>${e.hand === "L" ? "low" : c.names.replaceAll(" ", "+")}</small></div>`;
           }
           $("track").innerHTML = out;
           if (game)
@@ -1493,7 +1493,9 @@
             game.from
               ? "From the start of the bar. Four clicks, then you."
               : "Four clicks, then you.",
-            TOUCH ? "Left side, right side. That's all." : "F is left, J is right. That's all.",
+            TOUCH
+              ? "Left side, right side. One block, one tap."
+              : "F is left, J is right. One block, one tap.",
             "soft",
           );
           paint();
@@ -1780,7 +1782,7 @@
             say(
               `Level ${level + 1}: ${L.title}.`,
               [
-                "Blocks on one line? Press both hands at the same time.",
+                "One block is one tap, even a whole chord. Same line? Both hands.",
                 "Left hand plays once and goes back to sleep. Right hand works.",
                 "The chorus. Left hand now has two jobs per bar. Poor thing.",
                 "Left, right, left, right. Like ping-pong with yourself.",
