@@ -2,12 +2,19 @@
 
 Small games that bring note reading and playing back after a long break. Short rounds, no streaks, no reminders. Skipping is always fine.
 
+## The long-run goal
+
+Play one real song with both hands: КняZz, "Адель", in the style of [this piano cover](https://www.youtube.com/watch?v=cTHAmhOtUiU). It is pop accompaniment built on a few chords, so what it teaches opens many other songs.
+
 ## Milestones
 
 1. **Read notes, no piano needed.** `tiny/index.html`, a single page for phone or laptop. Done, now being tried out.
 2. **Read notes faster.** Same levels. The target is level 7: 9 of 10 right with under 30 seconds of thinking in total.
 3. **Tap a rhythm.** Spacebar only, so it still needs no piano. Built from the Rhythm Tap game.
 4. **Real keys.** Chords on the MIDI keyboard: 8 chords in 60 seconds, 2 misses at most. This one lives on the piano site, because the page in step 1 can't hear a MIDI keyboard.
+5. **Chord shapes of the song.** One fixed shape per chord, often an inversion, learned by heart. The game always shows the chord's name and its lowest note next to the shape, so it is clear which chord it is and why the shape is easier. Finding inversions on the fly is not a goal here.
+6. **Hands apart, then together.** First the left hand alone with a simple rhythm. Then the right hand alone with a simple melody. Then both, with something very easy.
+7. **The song.** Slow and simplified first. The exact pattern of the cover (rhythm, melody, broken chords) gets worked out at this point, not before.
 
 A new milestone starts when the player asks for it, not on a date.
 
