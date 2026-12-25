@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tiny two-hand challenge</title>
+    <meta
+      name="claude:search"
+      content="A small rhythm game that trains two hands without a piano. Blocks with chord names fall in two lanes, and the player taps F and J, or the left and right half of a phone, so the taps play the bass and the chords of a rock song. Four short levels, a per-hand early and late report, a notebook of saved tries. Bright blue page with a cartoon redhead in an orange hoodie who jokes. Like a two-lane piano waterfall or Guitar Hero."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#8ed0f4, #0f2a4a);
+        --ink: light-dark(#10233c, #e9f2fb);
+        --soft: light-dark(#274766, #b3cbe2);
+        --paper: light-dark(#ffffff, #1b3b61);
+        --note: light-dark(#10233c, #f2f7fc);
+        --line: light-dark(#7d90a5, #7f9dbd);
+        --band: light-dark(#10233c, #091b31);
+        --bandink: #eaf3fb;
+        --bandsoft: #a9c3dc;
+        --key: light-dark(#ffffff, #dbe7f3);
+        --keyedge: light-dark(#b9cddd, #93aac1);
+        --keyink: #10233c;
+        --go: #ff8f33;
+        --goink: #26120a;
+        --left: #7cc7ff;
+        --right: #ff9d47;
+        --good: #69e0a5;
+        --late: #ffd166;
+        --miss: #ff9aa8;
+        --night: light-dark(#14304f, #081a30);
+        --rest: 462px; /* height of everything around the lanes on a phone */
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          500 17px/1.45 Nunito,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      @media (hover: none) {
+        body.pads {
+          --rest: 394px; /* the header is scrolled away while playing */
+        }
+      }
+      /* While the song runs, a tap must never scroll, zoom or select anything. */
+      body.busy {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      h1,
+      h2,
+      .big,
+      .key b,
+      .btn,
+      .bl b,
+      #count {
+        font-family: Fredoka, Nunito, system-ui, sans-serif;
+        font-weight: 600;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: auto;
+        padding-inline: max(16px, 3vw);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-block: 12px 4px;
+      }
+      h1 {
+        font-size: clamp(21px, 4.4vw, 38px);
+        line-height: 1.05;
+        margin: 0;
+        flex: 1;
+      }
+      .tool {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 12px;
+        border: 2px solid var(--ink);
+        background: none;
+        border-radius: 22px;
+        font-weight: 800;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+
+      .stage {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr);
+        gap: 8px 10px;
+        align-items: end;
+      }
+      #cleo {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin-bottom: -8px;
+      }
+      #say {
+        align-self: center;
+        background: var(--paper);
+        color: var(--note);
+        border-radius: 18px;
+        padding: 8px 14px;
+        height: 92px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        position: relative;
+        line-height: 1.3;
+      }
+      #say::before {
+        content: "";
+        position: absolute;
+        left: -9px;
+        bottom: 22px;
+        border: 9px solid transparent;
+        border-right-color: var(--paper);
+        border-left: 0;
+      }
+      #say b {
+        font-weight: 800;
+        font-size: 16px;
+      }
+      #say span {
+        font-size: 15px;
+      }
+
+      /* ---------- the falling blocks ---------- */
+      .sheet {
+        grid-column: 1/-1;
+        background: var(--night);
+        color: var(--bandink);
+        border-radius: 16px 16px 0 0;
+        padding: 9px 12px 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .sheet > p {
+        margin: 0 2px 6px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 0 12px;
+        font-size: 14.5px;
+        color: var(--bandsoft);
+      }
+      .sheet > p b {
+        font-family: Fredoka, Nunito, sans-serif;
+        font-weight: 600;
+        font-size: 19px;
+        color: #fff;
+      }
+      #lanes {
+        position: relative;
+        overflow: hidden;
+        height: clamp(196px, calc(100vh - var(--rest)), 430px);
+        height: clamp(196px, calc(100dvh - var(--rest)), 430px);
+      }
+      .lane {
+        position: absolute;
+        inset-block: 0;
+        width: calc(50% - 5px);
+        background: #ffffff0d;
+        border-radius: 10px 10px 0 0;
+        transition: background 0.12s;
+      }
+      .lane.R,
+      .fb.R,
+      .frame.R {
+        right: 0;
+      }
+      .lane.L,
+      .fb.L,
+      .frame.L {
+        left: 0;
+      }
+      .lane.hit {
+        background: #ffffff2b;
+        transition: none;
+      }
+      #track {
+        position: absolute;
+        inset: 0 0 auto;
+        height: 0;
+        will-change: transform;
+      }
+      .bl {
+        position: absolute;
+        width: calc(50% - 21px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 10px;
+        line-height: 1;
+        color: #0d2037;
+        white-space: nowrap;
+      }
+      .bl.L {
+        left: 8px;
+        background: var(--left);
+      }
+      .bl.R {
+        right: 8px;
+        background: var(--right);
+      }
+      .bl b {
+        font-size: 23px;
+      }
+      .bl small {
+        font-weight: 800;
+        font-size: 13px;
+      }
+      .bl.got {
+        opacity: 0;
+        transform: scale(1.12);
+        transition:
+          opacity 0.22s,
+          transform 0.22s;
+      }
+      .bl.miss {
+        opacity: 0.12;
+      }
+      .tie {
+        position: absolute;
+        left: 25%;
+        width: 50%;
+        height: 8px;
+        margin-top: -4px;
+        background: #ffffff8c;
+      }
+      .beat {
+        position: absolute;
+        inset-inline: 0;
+        height: 1px;
+        background: #ffffff1f;
+      }
+      .beat.one {
+        height: 2px;
+        margin-top: -1px;
+        background: #ffffff4d;
+      }
+      .frame {
+        position: absolute;
+        width: calc(50% - 5px);
+        border: 3px solid #fff;
+        border-radius: 14px;
+        pointer-events: none;
+      }
+      .fb {
+        position: absolute;
+        bottom: 8px;
+        width: calc(50% - 5px);
+        padding-inline: 10px;
+        text-align: center;
+        font-weight: 800;
+        font-size: 16px;
+        line-height: 1.2;
+        pointer-events: none;
+      }
+      .fb b {
+        display: inline-block;
+        min-height: 20px;
+        padding: 0 8px;
+        border-radius: 8px;
+        background: var(--night);
+      }
+      .ok {
+        color: var(--good);
+      }
+      .early,
+      .late {
+        color: var(--late);
+      }
+      .missed {
+        color: var(--miss);
+      }
+      .ruler {
+        display: block;
+        position: relative;
+        height: 14px;
+        margin-top: 4px;
+        border-radius: 7px;
+        background: #ffffff24;
+        overflow: hidden;
+      }
+      .ruler i {
+        position: absolute;
+        inset-block: 0;
+        background: #69e0a552;
+      }
+      .ruler u {
+        position: absolute;
+        top: 1px;
+        bottom: 1px;
+        width: 4px;
+        margin-left: -2px;
+        border-radius: 2px;
+        background: #fff;
+        opacity: 0.45;
+      }
+      .ruler u:last-child {
+        opacity: 1;
+      }
+      #count {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        font-size: 92px;
+        line-height: 1;
+        color: #fff;
+        text-shadow: 0 0 18px #081a30;
+        pointer-events: none;
+      }
+
+      /* ---------- how it went ---------- */
+      #report {
+        display: grid;
+        align-content: center;
+        gap: 16px;
+        padding: 6px 4px 14px;
+        min-height: clamp(196px, calc(100vh - var(--rest)), 430px);
+      }
+      #report h3 {
+        margin: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 18px;
+      }
+      #report p {
+        margin: 5px 0 0;
+        font-size: 15px;
+        color: var(--bandsoft);
+      }
+      #report p b {
+        color: #fff;
+      }
+      #report .ruler {
+        height: 34px;
+        margin-top: 6px;
+        border-radius: 8px;
+      }
+      #report .ruler u {
+        opacity: 0.8;
+        top: 6px;
+        bottom: 6px;
+      }
+      #report .ruler u.early,
+      #report .ruler u.late {
+        background: var(--late);
+      }
+      .ends {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--bandsoft);
+      }
+
+      /* ---------- the keys under the lanes ---------- */
+      .board {
+        grid-column: 1/-1;
+        margin-top: -8px;
+        background: #1a1512;
+        border-radius: 0 0 16px 16px;
+        padding: 9px 8px 8px;
+        border-top: 7px solid #a3202f;
+      }
+      .board p {
+        color: #f3e9e2;
+        margin: 0 6px 7px;
+        font-size: 15px;
+      }
+      .keys {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 4px;
+      }
+      .key {
+        height: clamp(88px, 14vh, 124px);
+        border: 0;
+        border-radius: 3px 3px 9px 9px;
+        background: var(--key);
+        color: var(--keyink);
+        box-shadow: inset 0 -9px 0 var(--keyedge);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 0 4px 9px;
+        line-height: 1.15;
+      }
+      .key b {
+        font-size: 28px;
+      }
+      .key small {
+        font-size: 13.5px;
+        font-weight: 700;
+      }
+      .key.down,
+      .key:active {
+        box-shadow: inset 0 -4px 0 var(--keyedge);
+        padding-bottom: 4px;
+      }
+      .key.down {
+        background: #ffe2c4;
+      }
+      .key.L.down {
+        background: #cfeaff;
+      }
+      .key[aria-pressed="true"] {
+        background: var(--go);
+        box-shadow: inset 0 -9px 0 #d06a17;
+      }
+      .key:focus-visible {
+        outline-color: #ff8f33;
+        outline-offset: -5px;
+      }
+      .key[aria-pressed="true"]:focus-visible {
+        outline-color: #10233c;
+      }
+      kbd {
+        font: inherit;
+        display: inline-block;
+        min-width: 42px;
+        padding: 3px 11px 5px;
+        border: 2px solid #10233c;
+        border-bottom-width: 5px;
+        border-radius: 9px;
+        background: #fff;
+      }
+      .acts {
+        grid-column: 1/-1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 10px;
+      }
+      .btn {
+        min-height: 50px;
+        padding: 0 20px;
+        border-radius: 26px;
+        border: 2px solid var(--ink);
+        background: none;
+        font-size: 18px;
+        flex: 1 1 auto;
+      }
+      .btn.go {
+        background: var(--go);
+        border-color: var(--go);
+        color: var(--goink);
+        flex: 2 1 160px;
+      }
+      /* Thumbs rest near the bottom corners, so Pause stays small and in the middle. */
+      @media (hover: none) {
+        .pads .acts:has(#pause) {
+          justify-content: center;
+        }
+        .pads #pause {
+          flex: 0 0 112px;
+        }
+      }
+      #save {
+        grid-column: 1/-1;
+        margin: 0;
+        font-size: 14.5px;
+        color: var(--soft);
+        font-weight: 700;
+        min-height: 21px;
+        padding-top: 4px;
+      }
+
+      .band {
+        background: var(--band);
+        color: var(--bandink);
+        margin-top: 22px;
+        padding-block: 28px 48px;
+      }
+      .band :focus-visible {
+        outline-color: var(--bandink);
+      }
+      h2 {
+        font-size: clamp(26px, 4vw, 34px);
+        line-height: 1.1;
+        margin: 0 0 4px;
+      }
+      .band p {
+        margin: 0;
+        color: var(--bandsoft);
+        max-width: 62ch;
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin: 20px 0 26px;
+      }
+      .big {
+        font-size: clamp(32px, 8vw, 56px);
+        line-height: 1;
+        display: block;
+        color: #fff;
+      }
+      .figs span {
+        font-size: 14.5px;
+        color: var(--bandsoft);
+      }
+      .cols {
+        display: grid;
+        gap: 30px;
+      }
+      h3 {
+        font:
+          600 20px/1.2 Fredoka,
+          Nunito,
+          sans-serif;
+        margin: 0 0 10px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #drift li {
+        padding: 7px 0 11px;
+      }
+      #drift div {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      #log li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        padding: 10px 0;
+        border-top: 1px solid #2f4a68;
+      }
+      #log small {
+        color: var(--bandsoft);
+        font-size: 14px;
+      }
+      #log em {
+        font-style: normal;
+        font-weight: 800;
+      }
+      #log em.pass {
+        color: #69e0a5;
+      }
+      #log em.fail {
+        color: #ff9aa8;
+      }
+      #log em.skip {
+        color: var(--bandsoft);
+      }
+      @media (min-width: 820px) {
+        .stage {
+          grid-template-columns: 236px minmax(0, 1fr);
+          gap: 0 22px;
+          grid-template-rows: auto 1fr auto auto auto;
+          align-items: stretch;
+        }
+        #say {
+          grid-column: 1;
+          grid-row: 1;
+          align-self: start;
+          margin-bottom: 16px;
+          height: 148px;
+        }
+        #say b {
+          font-size: 17px;
+        }
+        #say::before {
+          left: 50px;
+          bottom: -9px;
+          border: 9px solid transparent;
+          border-top-color: var(--paper);
+          border-bottom: 0;
+        }
+        #cleo {
+          grid-column: 1;
+          grid-row: 2/4;
+          align-self: end;
+          margin: 0;
+        }
+        .sheet {
+          grid-column: 2;
+          grid-row: 1/3;
+        }
+        .board {
+          grid-column: 2;
+          margin-top: 0;
+        }
+        .acts,
+        #save {
+          grid-column: 2;
+        }
+        #lanes,
+        #report {
+          height: clamp(280px, calc(100vh - 330px), 460px);
+          min-height: 0;
+        }
+        .cols {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 48px;
+        }
+      }
+      @media (max-height: 500px) {
+        .pads .board {
+          display: none;
+        }
+        .pads #lanes {
+          height: clamp(150px, calc(100vh - 116px), 300px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bl.got {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Tiny two-hand challenge</h1>
+        <button class="tool" id="speed" type="button"></button>
+        <button class="tool" id="sound" type="button"></button>
+      </header>
+      <main class="stage" id="stage">
+        <svg
+          id="cleo"
+          viewBox="180 0 560 640"
+          role="img"
+          aria-label="Cleo, a cartoon redhead in an orange hoodie"
+        ></svg>
+        <div id="say" aria-live="polite"><b></b><span></span></div>
+        <section class="sheet" aria-label="The song">
+          <p><b id="head"></b><span id="info"></span></p>
+          <div id="lanes">
+            <div class="lane L" id="laneL"></div>
+            <div class="lane R" id="laneR"></div>
+            <div id="track"></div>
+            <div class="frame L"></div>
+            <div class="frame R"></div>
+            <div class="fb L"><b id="fbL"></b><span class="ruler" id="rulerL"></span></div>
+            <div class="fb R"><b id="fbR"></b><span class="ruler" id="rulerR"></span></div>
+            <div id="count"></div>
+          </div>
+          <div id="report" hidden></div>
+        </section>
+        <section class="board">
+          <p id="ask"></p>
+          <div class="keys" id="keys"></div>
+        </section>
+        <div class="acts" id="acts"></div>
+        <p id="save" role="status"></p>
+      </main>
+    </div>
+    <section class="band">
+      <div class="wrap">
+        <h2>Cleo's notebook</h2>
+        <p id="lead"></p>
+        <div id="book" hidden>
+          <div class="figs" id="figs"></div>
+          <div class="cols">
+            <div>
+              <h3>Which hand drifts</h3>
+              <ul id="drift"></ul>
+            </div>
+            <div>
+              <h3>Last tries</h3>
+              <ul id="log"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script>
+      {
+        /* ---------- song: chords, bass notes and levels ---------- */
+        /* Right-hand shapes stay close together. MIDI note numbers, low to high. */
+        const CHORD = {
+          Am: { bass: 45, low: "A", notes: [57, 60, 64], names: "A C E" },
+          F: { bass: 41, low: "F", notes: [57, 60, 65], names: "A C F" },
+          C: { bass: 48, low: "C", notes: [55, 60, 64], names: "G C E" },
+          Dm: { bass: 50, low: "D", notes: [57, 62, 65], names: "A D F" },
+          G: { bass: 43, low: "G", notes: [55, 59, 62], names: "G B D" },
+          E: { bass: 40, low: "E", notes: [56, 59, 64], names: "G♯ B E" },
+        };
+        /* One item is one bar. "C Dm" is two chords in one bar. A last Am brings every round home. */
+        const VERSE = ["F", "Am", "C", "Dm", "G", "Dm", "F", "E"],
+          CHORUS = ["Am", "Am", "F", "F", "Dm", "E", "C Dm", "E"];
+        const LEVELS = [
+          {
+            id: "together-bar-v1",
+            title: "Twins",
+            about: "Both hands together, once per bar",
+            part: "verse",
+            bars: VERSE,
+            bpm: 66,
+            left: [0],
+            right: [0],
+          },
+          {
+            id: "left-bar-right-beat-v1",
+            title: "Lazy left",
+            about: "Left once per bar, right on every beat",
+            part: "verse",
+            bars: VERSE,
+            bpm: 69,
+            left: [0],
+            right: [0, 1, 2, 3],
+          },
+          {
+            id: "left-half-right-beat-v1",
+            title: "Left wakes up",
+            about: "Left on 1 and 3, right on every beat",
+            part: "chorus",
+            bars: CHORUS,
+            bpm: 69,
+            left: [0, 2],
+            right: [0, 1, 2, 3],
+          },
+          {
+            id: "left-beat-right-off-v1",
+            title: "Ping-pong",
+            about: "Left on the beat, right between the beats",
+            part: "chorus",
+            bars: CHORUS,
+            bpm: 60,
+            left: [0, 1, 2, 3],
+            right: [0.5, 1.5, 2.5, 3.5],
+          },
+        ];
+        const SPEED = { slow: 0.8, normal: 1, fast: 1.25 };
+        const HANDS = ["L", "R"],
+          HAND = { L: "Left hand", R: "Right hand" };
+        function events(L) {
+          const out = [];
+          L.bars.forEach((bar, b) => {
+            const c = bar.split(" ");
+            for (const hand of HANDS)
+              for (const at of hand === "L" ? L.left : L.right)
+                out.push({
+                  hand,
+                  bar: b + 1,
+                  beat: at + 1,
+                  at: b * 4 + at,
+                  chord: c[at >= 2 ? c.length - 1 : 0],
+                });
+          });
+          for (const hand of HANDS)
+            out.push({
+              hand,
+              bar: L.bars.length + 1,
+              beat: 1,
+              at: L.bars.length * 4,
+              chord: "Am",
+            });
+          out.sort((a, b) => a.at - b.at || (a.hand < b.hand ? -1 : 1));
+          out.forEach((e, i) => (e.i = i));
+          return out;
+        }
+
+        /* ---------- judging: plain functions, no page needed ----------
+   raw  = tap time minus the time the beat is heard, in ms. Minus is early.
+   lag  = the part of raw that both hands share. Speakers, headphones, touch screens and the
+          habit of tapping a little early move both hands the same way, so it is not graded. */
+        const WINDOW = 110, // on time: this many ms before or after
+          REACH = 500, // farther than this from a beat, a tap is an extra tap
+          LAGMAX = 250;
+        const median = (a) => {
+          if (!a.length) return null;
+          const b = [...a].sort((x, y) => x - y),
+            m = b.length >> 1;
+          return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+        };
+        const reach = (L, msPerBeat) => {
+          const gap = (a) => (a.length === 1 ? 4 : a[1] - a[0]);
+          return Math.min(REACH, 0.45 * msPerBeat * Math.min(gap(L.left), gap(L.right)));
+        };
+        /* Only what both hands share, and only from taps that belong on a beat. null = not enough taps yet. */
+        function sharedLag(ev, taps) {
+          const m = HANDS.map((h) => {
+            const a = ev
+              .filter((e) => e.hand === h && e.at % 1 === 0 && taps[e.i]?.raw != null)
+              .map((e) => taps[e.i].raw);
+            return a.length >= 3 ? median(a) : null;
+          });
+          const need = HANDS.filter(
+            (h) => ev.filter((e) => e.hand === h && e.at % 1 === 0).length >= 3,
+          );
+          const have = HANDS.map((h, i) => (need.includes(h) ? m[i] : undefined)).filter(
+            (x) => x !== undefined,
+          );
+          if (have.includes(null)) return null;
+          const s = Math.sign(have[0]);
+          if (have.some((x) => Math.sign(x) !== s)) return 0;
+          return s * Math.min(LAGMAX, ...have.map(Math.abs));
+        }
+        const grade = (ms) => (Math.abs(ms) <= WINDOW ? "ok" : ms < 0 ? "early" : "late");
+        function judge(ev, taps, extras, lag) {
+          const seen = ev.filter((e) => taps[e.i]);
+          const list = seen.map((e) => {
+            const t = taps[e.i],
+              base = { hand: e.hand, bar: e.bar, beat: e.beat, chord: e.chord };
+            if (t.raw == null) return { ...base, grade: "missed", ms: null, raw: null, by: null };
+            const ms = Math.round(t.raw - lag);
+            return { ...base, grade: grade(ms), ms, raw: Math.round(t.raw), by: t.by };
+          });
+          const hand = (h) => {
+            const a = list.filter((t) => t.hand === h),
+              hit = a.filter((t) => t.ms != null).map((t) => t.ms),
+              med = median(hit),
+              half = hit.length >> 1,
+              n = (g) => a.filter((t) => t.grade === g).length;
+            return {
+              asked: a.length,
+              onTime: n("ok"),
+              early: n("early"),
+              late: n("late"),
+              missed: n("missed"),
+              extra: extras.filter((x) => x.hand === h).length,
+              medianMs: med == null ? null : Math.round(med),
+              spreadMs: med == null ? null : Math.round(median(hit.map((x) => Math.abs(x - med)))),
+              driftMs:
+                hit.length >= 6
+                  ? Math.round(median(hit.slice(-half)) - median(hit.slice(0, half)))
+                  : null,
+            };
+          };
+          const gaps = [];
+          for (const e of seen)
+            if (e.hand === "L") {
+              const r = seen.find((x) => x.hand === "R" && x.at === e.at);
+              if (r && taps[e.i].raw != null && taps[r.i].raw != null)
+                gaps.push(taps[r.i].raw - taps[e.i].raw);
+            }
+          return {
+            left: hand("L"),
+            right: hand("R"),
+            together: {
+              pairs: gaps.length,
+              medianMs: gaps.length ? Math.round(median(gaps)) : null,
+              apartMs: gaps.length ? Math.round(median(gaps.map(Math.abs))) : null,
+            },
+            taps: list,
+          };
+        }
+        const PASS = 0.7; // of each hand on time
+        const passes = (r) =>
+          [r.left, r.right].every((h) => h.asked > 0 && h.onTime / h.asked >= PASS);
+        /* end of judging */
+
+        /* ---------- words ---------- */
+        const SAY = {
+          both: [
+            ["Ooh, both hands. Together. Who are you?"],
+            ["Clean. I'm watching both hands, and I'm annoyed."],
+            ["Okay, that sounded like music. Suspicious."],
+            ["Two hands, one brain. It works!"],
+            ["Look at that. No fight between the hands."],
+          ],
+          lateL: [
+            ["Left hand is late.", "It stopped for coffee."],
+            ["Left hand, hello?", "A little sooner, please."],
+          ],
+          lateR: [
+            ["Right hand is late.", "It's reading the news."],
+            ["Right hand is dreaming.", "A little sooner."],
+          ],
+          earlyL: [
+            ["Left hand is in a hurry.", "Wait for the frame."],
+            ["Easy, left hand.", "Nobody is chasing you."],
+          ],
+          earlyR: [
+            ["Right hand is in a hurry.", "Wait for the frame."],
+            ["Right hand starts before the party.", "Wait a little."],
+          ],
+          missL: [
+            ["Left hand forgot one.", "It's fine. Catch the next one."],
+            ["Left hand is on holiday.", "The song goes on."],
+          ],
+          missR: [
+            ["Right hand forgot one.", "It's fine. Catch the next one."],
+            ["One chord fell on the floor.", "Leave it there."],
+          ],
+          extra: [["Bonus notes!", "The song didn't ask, but okay."]],
+          quiet: [
+            ["You stopped, so the song stopped too.", "No rush. Go on when you like."],
+            ["Silence. Very modern.", "I'm holding your place."],
+          ],
+          perfect: [
+            "Every tap on time. I looked for a mistake. Twice.",
+            "All on time?! I'm out of jokes. Don't get used to it.",
+          ],
+          pass: [
+            "Pass! Your hands are talking to each other.",
+            "That's a pass. I tapped along. Don't tell anyone.",
+            "Pass! It sounded like a song and not like a typewriter.",
+          ],
+          fail: [
+            "Not a pass yet. The hands need a small meeting.",
+            "Not yet. It had moments. I heard at least three.",
+            "The song survived. You too. Again, or not, your call.",
+          ],
+          quit: [
+            "Okay, enough for now. The song can wait.",
+            "Break time. Very professional decision.",
+          ],
+        };
+        const last = {};
+        const pick = (k) => {
+          const a = SAY[k];
+          let i;
+          do i = Math.floor(Math.random() * a.length);
+          while (a.length > 1 && i === last[k]);
+          last[k] = i;
+          return a[i];
+        };
+
+        /* ---------- small helpers ---------- */
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+        const mem = {
+          get(k) {
+            try {
+              return localStorage.getItem(k);
+            } catch {
+              return null;
+            }
+          },
+          set(k, v) {
+            try {
+              localStorage.setItem(k, v);
+              return localStorage.getItem(k) === String(v);
+            } catch {
+              return false;
+            }
+          },
+          del(k) {
+            try {
+              localStorage.removeItem(k);
+            } catch {}
+          },
+        };
+        const localDay = (d) =>
+          d.getFullYear() +
+          "-" +
+          String(d.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(d.getDate()).padStart(2, "0");
+        const drift = (ms) =>
+          ms == null
+            ? "no taps"
+            : Math.abs(ms) < 15
+              ? "right on the beat"
+              : `${Math.abs(Math.round(ms))} ms ${ms < 0 ? "early" : "late"}`;
+        const TOUCH = matchMedia("(hover: none)").matches,
+          CALM = matchMedia("(prefers-reduced-motion: reduce)");
+
+        /* ---------- state ---------- */
+        const TOP = LEVELS.length - 1;
+        let sound = mem.get("tth.sound") !== "off",
+          speed = SPEED[mem.get("tth.speed")] ? mem.get("tth.speed") : "normal";
+        let level = Math.min(TOP, Math.max(0, +(mem.get("tth.level") || 0) || 0)),
+          touched = mem.get("tth.level") != null;
+        let mode = "home"; // home | play | pause | demo | done
+        let game = null; // the try being played, plain JSON
+        let done = null; // the try just finished
+        let run = null; // the running clock, only while the song moves
+        let ev = events(LEVELS[level]);
+        let readyAt = 0;
+
+        /* ---------- sound ----------
+   Notes are made here, once, as short piano-like recordings: a few overtones per string,
+   two strings a hair apart, high overtones dying first, and a soft hammer knock. */
+        const RATE = 44100,
+          TONES = new Map();
+        function tone(m) {
+          if (TONES.has(m)) return TONES.get(m);
+          const f = 440 * 2 ** ((m - 69) / 12),
+            n = Math.round(RATE * 2.8),
+            out = new Float32Array(n),
+            low = m < 52;
+          for (let k = 1; k <= 14; k++) {
+            const fk = f * k * Math.sqrt(1 + 0.0004 * k * k);
+            if (fk > 5200) break;
+            const amp = (low ? 1 / k ** 0.95 : 1 / k ** 1.45) * (k % 7 ? 1 : 0.4),
+              tau = ((low ? 1.5 : 1.15) * RATE) / (1 + 0.32 * (k - 1));
+            for (const d of [-0.00022, 0.00026]) {
+              const w = (2 * Math.PI * fk * (1 + d)) / RATE,
+                c = 2 * Math.cos(w);
+              let y1 = 0,
+                y2 = -Math.sin(w),
+                e1 = amp * 0.6,
+                e2 = amp * 0.4;
+              const r1 = Math.exp(-1 / (tau * 0.35)),
+                r2 = Math.exp(-1 / tau);
+              for (let i = 0; i < n; i++) {
+                out[i] += y1 * (e1 + e2);
+                const y = c * y1 - y2;
+                y2 = y1;
+                y1 = y;
+                e1 *= r1;
+                e2 *= r2;
+              }
+            }
+          }
+          let z = 0;
+          for (let i = 0; i < 1800; i++) {
+            z += 0.09 * (Math.random() * 2 - 1 - z);
+            out[i] += z * 0.9 * Math.exp(-i / 420);
+          }
+          let peak = 0;
+          for (let i = 0; i < n; i++) {
+            if (i < 110) out[i] *= i / 110;
+            if (i > n - 4000) out[i] *= (n - i) / 4000;
+            peak = Math.max(peak, Math.abs(out[i]));
+          }
+          for (let i = 0; i < n; i++) out[i] /= peak;
+          const b = new AudioBuffer({ length: n, sampleRate: RATE, numberOfChannels: 1 });
+          b.copyToChannel(out, 0);
+          TONES.set(m, b);
+          return b;
+        }
+        /* Prepare them in small steps so that the first tap doesn't wait. */
+        const TODO = [...new Set(Object.values(CHORD).flatMap((c) => [c.bass, ...c.notes]))];
+        (function prep() {
+          if (!TODO.length || !window.AudioBuffer) return;
+          try {
+            tone(TODO.shift());
+          } catch {
+            return;
+          }
+          setTimeout(prep, 15);
+        })();
+
+        let ac = null,
+          bus = null;
+        function audio() {
+          if (ac) return ac;
+          try {
+            if (navigator.audioSession) navigator.audioSession.type = "playback"; // iPhone: play with the silent switch on
+          } catch {}
+          try {
+            ac = new (window.AudioContext || window.webkitAudioContext)({
+              latencyHint: "interactive",
+            });
+            wire(ac);
+            ac.onstatechange = () => {
+              if (run && !run.timer && ac.state !== "running") halt("sound");
+            };
+          } catch {
+            ac = null;
+          }
+          return ac;
+        }
+        function wire(c) {
+          bus = c.createGain();
+          bus.gain.value = sound ? 0.85 : 0;
+          bus.connect(c.destination);
+          const n = Math.round(c.sampleRate * 1.1),
+            room = c.createBuffer(2, n, c.sampleRate);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = room.getChannelData(ch);
+            let z = 0;
+            for (let i = 0; i < n; i++) {
+              z += 0.35 * (Math.random() * 2 - 1 - z);
+              d[i] = z * Math.exp((-5.5 * i) / n);
+            }
+          }
+          const v = c.createConvolver(),
+            wet = c.createGain();
+          v.buffer = room;
+          wet.gain.value = 0.16;
+          bus.connect(v).connect(wet).connect(c.destination);
+        }
+        const ringing = { L: null, R: null };
+        function strike(hand, chord, when) {
+          if (!ac || !bus) return;
+          const t = Math.max(when || 0, ac.currentTime),
+            C = CHORD[chord],
+            g = ac.createGain(),
+            old = ringing[hand],
+            srcs = (hand === "L" ? [C.bass] : C.notes).map((m) => {
+              const s = ac.createBufferSource();
+              s.buffer = tone(m);
+              s.connect(g);
+              s.start(t);
+              return s;
+            });
+          g.gain.setValueAtTime(hand === "L" ? 0.34 : 0.15, t);
+          g.connect(bus);
+          if (old) {
+            old.g.gain.setTargetAtTime(0, t, old.chord === chord ? 0.12 : 0.05);
+            old.srcs.forEach((s) => s.stop(t + 0.9));
+          }
+          ringing[hand] = { g, chord, srcs };
+        }
+        function tick(t, one) {
+          const o = ac.createOscillator(),
+            g = ac.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(one ? 1320 : 990, t);
+          o.frequency.exponentialRampToValueAtTime(one ? 1050 : 800, t + 0.04);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(one ? 0.17 : 0.09, t + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+          o.connect(g).connect(bus);
+          o.start(t);
+          o.stop(t + 0.08);
+          return o;
+        }
+
+        /* ---------- clock ----------
+   Beats live on the sound card's clock. Taps carry the browser's own time stamp. This joins the
+   two: at which moment of the browser's clock does a planned sound leave the speaker? */
+        const clock = { list: [], off: 0, how: "timer", late: 0 };
+        function listen() {
+          if (!run || run.timer) return;
+          const now = performance.now(),
+            late = ((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000,
+            guess = now - ac.currentTime * 1000 + late;
+          let off = guess,
+            how = "latency";
+          try {
+            const s = ac.getOutputTimestamp?.();
+            if (s && s.performanceTime > 0 && s.contextTime > 0) {
+              const o = s.performanceTime - s.contextTime * 1000;
+              if (Math.abs(o - guess) < 300) {
+                off = o;
+                how = "output";
+              }
+            }
+          } catch {}
+          if (how !== clock.how) clock.list = [];
+          clock.how = how;
+          clock.late = Math.round(off - (now - ac.currentTime * 1000));
+          clock.list.push(off);
+          if (clock.list.length > 40) clock.list.shift();
+          clock.off = median(clock.list);
+        }
+        const heardAt = (beat) =>
+          (run.timer ? run.t0 * 1000 : run.t0 * 1000 + clock.off) + beat * run.ms;
+        const beatAt = (perf) => (perf - heardAt(0)) / run.ms;
+
+        async function go(from, demo) {
+          const L = LEVELS[level],
+            me = (run = {
+              from,
+              demo,
+              ready: false,
+              ms: 60000 / (L.bpm * SPEED[demo ? speed : game.speed]),
+              lastTap: from - 0.001,
+              nodes: [],
+              next: from - 4,
+              cue: 0,
+              frame: performance.now(),
+              talk: from,
+              seen: new Set(),
+            });
+          me.reach = reach(L, me.ms);
+          audio();
+          if (ac && ac.state !== "running")
+            await Promise.race([
+              ac.resume().catch(() => {}),
+              new Promise((r) => setTimeout(r, 1200)),
+            ]);
+          if (run !== me) return;
+          me.timer = !ac || ac.state !== "running"; // no sound at all: the picture still works
+          clock.list = [];
+          clock.how = "timer";
+          clock.late = 0;
+          const lead = 0.35 + (4 * me.ms) / 1000 - (from * me.ms) / 1000;
+          me.t0 = (me.timer ? performance.now() / 1000 : ac.currentTime) + lead;
+          listen();
+          me.frame = performance.now();
+          me.ready = true;
+          me.beat = setInterval(plan, 25);
+          me.raf = requestAnimationFrame(frame);
+          plan();
+        }
+        function plan() {
+          if (!run?.ready) return;
+          listen();
+          if (run.timer) return;
+          const end = LEVELS[level].bars.length * 4,
+            until = ac.currentTime + 0.18;
+          while (run.next <= end && run.t0 + (run.next * run.ms) / 1000 < until) {
+            const t = run.t0 + (run.next * run.ms) / 1000;
+            if (t > ac.currentTime - 0.01)
+              run.nodes.push(tick(Math.max(t, ac.currentTime), run.next % 4 === 0));
+            run.next++;
+          }
+          if (run.demo)
+            while (run.cue < ev.length && run.t0 + (ev[run.cue].at * run.ms) / 1000 < until) {
+              const e = ev[run.cue++];
+              strike(e.hand, e.chord, run.t0 + (e.at * run.ms) / 1000);
+            }
+          if (run.nodes.length > 12) run.nodes.splice(0, run.nodes.length - 12);
+        }
+        function stopClock() {
+          if (!run) return;
+          clearInterval(run.beat);
+          cancelAnimationFrame(run.raf);
+          run.nodes.forEach((o) => {
+            try {
+              o.stop();
+            } catch {}
+          });
+          run = null;
+        }
+
+        /* ---------- the picture ---------- */
+        let ppb = 60,
+          hitY = 200,
+          bh = 40;
+        function build() {
+          const H = $("lanes").clientHeight;
+          if (!H) return;
+          const L = LEVELS[level],
+            tight = L.left.length > 1 || L.right.length > 1;
+          ppb = Math.max(38, (H - 74) / (tight ? 4.6 : 4.5));
+          bh = Math.min(50, ppb * 0.78);
+          hitY = H - 56 - bh / 2 - 6;
+          for (const f of document.querySelectorAll(".frame")) {
+            f.style.top = hitY - bh / 2 - 6 + "px";
+            f.style.height = bh + 12 + "px";
+          }
+          const total = L.bars.length * 4;
+          let out = "";
+          for (let b = -4; b <= total; b++)
+            out += `<i class="beat ${b % 4 === 0 ? "one" : ""}" style="top:${-b * ppb}px"></i>`;
+          for (const e of ev)
+            if (e.hand === "L" && ev.some((x) => x.hand === "R" && x.at === e.at))
+              out += `<i class="tie" id="t${e.i}" style="top:${-e.at * ppb}px"></i>`;
+          for (const e of ev) {
+            const c = CHORD[e.chord];
+            out += `<div class="bl ${e.hand}" id="b${e.i}" style="top:${-e.at * ppb - bh / 2}px;height:${bh}px"><b>${e.hand === "L" ? c.low : e.chord}</b><small>${e.hand === "L" ? "low" : c.names}</small></div>`;
+          }
+          $("track").innerHTML = out;
+          if (game)
+            for (const e of ev)
+              if (game.taps[e.i]) mark(e.i, game.taps[e.i].raw == null ? "miss" : "got");
+        }
+        function mark(i, c) {
+          $("b" + i)?.classList.add(c);
+          {
+            const t = $("t" + i) || $("t" + (i - 1));
+            if (t && ev[i].at === ev[+t.id.slice(1)].at) t.style.opacity = 0;
+          }
+        }
+        const put = (beat) =>
+          ($("track").style.transform = `translate3d(0,${(hitY + beat * ppb).toFixed(1)}px,0)`);
+        const pct = (ms) => 50 + (Math.max(-300, Math.min(300, ms)) / 300) * 49;
+        const zone = `<i style="left:${pct(-WINDOW)}%;width:${pct(WINDOW) - pct(-WINDOW)}%"></i>`;
+        const recent = { L: [], R: [] };
+        function feedback(h, g, ms) {
+          const f = $("fb" + h);
+          f.textContent = g
+            ? { ok: "On time", early: "Early", late: "Late", missed: "Missed" }[g]
+            : TOUCH
+              ? { L: "Left side", R: "Right side" }[h]
+              : { L: "Key F", R: "Key J" }[h];
+          f.className = g || "";
+          if (ms != null) recent[h] = [...recent[h].slice(-5), ms];
+          $("ruler" + h).innerHTML =
+            zone + recent[h].map((x) => `<u style="left:${pct(x)}%"></u>`).join("");
+        }
+        function press(h) {
+          for (const x of [$("lane" + h), $("pad" + h)]) {
+            if (!x) continue;
+            x.classList.add("hit", "down");
+            clearTimeout(x.off);
+            x.off = setTimeout(() => x.classList.remove("hit", "down"), 110);
+          }
+        }
+
+        function frame() {
+          if (!run?.ready) return;
+          const now = performance.now();
+          const p = beatAt(now);
+          // the computer froze for a moment: not fair to grade that. During the four clicks it's harmless.
+          if (now - run.frame > 900 && !run.demo && p > run.from - 0.5) return halt("stall");
+          run.frame = now;
+          run.raf = requestAnimationFrame(frame);
+          const end = LEVELS[level].bars.length * 4;
+          put(p);
+          const n = p < run.from - 0.12 ? Math.floor(p - run.from + 4.12) + 1 : 0;
+          const c = n >= 1 && n <= 4 ? String(n) : "";
+          if ($("count").textContent !== c) $("count").textContent = c;
+          const bar = Math.max(1, Math.min(end / 4 + 1, Math.floor(p / 4 + 0.02) + 1)),
+            h = `Bar ${bar} of ${end / 4 + 1}`;
+          if ($("head").textContent !== h) $("head").textContent = h;
+          look(p);
+          if (run.demo) {
+            for (const e of ev)
+              if (!run.seen.has(e.i) && p >= e.at) {
+                run.seen.add(e.i);
+                mark(e.i, "got");
+                press(e.hand);
+              }
+            if (p > end + 2.5)
+              home(["Like that. Now you.", "Mine was perfect, but I'm a program."]);
+            return;
+          }
+          const lag = lagNow() / run.ms,
+            r = run.reach / run.ms;
+          for (const e of ev)
+            if (e.at >= run.from && !game.taps[e.i] && p > e.at + lag + r) {
+              game.taps[e.i] = { raw: null };
+              mark(e.i, "miss");
+              feedback(e.hand, "missed");
+              heard(e.hand, "missed");
+            }
+          /* two bars without a single tap: the player stopped, so the song stops too */
+          const quiet = ev.filter((e) => e.at > run.lastTap && game.taps[e.i]);
+          if (quiet.length && new Set(quiet.map((e) => e.bar)).size >= 2)
+            return halt("quiet", quiet[0].bar);
+          if (ev.every((e) => game.taps[e.i]) && p > end + 1.2) finish(false);
+          else if (Math.floor(p / 4) !== run.bar) {
+            run.bar = Math.floor(p / 4);
+            keep();
+          }
+        }
+
+        /* ---------- tapping ---------- */
+        const lagKey = (by) => "tth.lag." + by;
+        let hand_by = TOUCH ? "touch" : "key";
+        function lagNow() {
+          const own = sharedLag(ev, game.taps);
+          if (own != null) return own;
+          const v = +mem.get(lagKey(hand_by));
+          return Number.isFinite(v) ? Math.max(-LAGMAX, Math.min(LAGMAX, v)) : 0;
+        }
+        const near = (h, beat) =>
+          ev
+            .filter((e) => e.hand === h)
+            .reduce((a, e) => (Math.abs(e.at - beat) < Math.abs(a.at - beat) ? e : a));
+        function tap(h, e, by) {
+          const now = performance.now(),
+            ts =
+              e.timeStamp > 0 && now - e.timeStamp >= 0 && now - e.timeStamp < 1000
+                ? e.timeStamp
+                : now;
+          press(h);
+          if (mode === "home" || mode === "done" || mode === "pause") {
+            // a free sound check
+            if (audio()) {
+              ac.resume?.();
+              strike(h, near(h, game?.from || 0).chord);
+            }
+            return;
+          }
+          if (mode !== "play" || !run?.ready) return;
+          if (now - run.frame > 900 && beatAt(now) > run.from - 0.5) return halt("stall");
+          hand_by = by;
+          const p = beatAt(ts),
+            lag = lagNow(),
+            hit = near(h, p - lag / run.ms),
+            raw = ts - heardAt(hit.at);
+          strike(h, hit.chord);
+          run.lastTap = Math.max(run.lastTap, Math.min(p, hit.at));
+          if (hit.at >= run.from && !game.taps[hit.i] && Math.abs(raw - lag) <= run.reach) {
+            game.taps[hit.i] = { raw: Math.round(raw * 10) / 10, by };
+            run.lastTap = Math.max(run.lastTap, hit.at);
+            mark(hit.i, "got");
+            const ms = raw - lagNow(),
+              g = grade(ms);
+            feedback(h, g, ms);
+            heard(h, g);
+          } else if (p > run.from - 0.5) {
+            game.extras.push({
+              hand: h,
+              bar: Math.floor(p / 4) + 1,
+              beat: +((((p % 4) + 4) % 4) + 1).toFixed(2),
+            });
+            heard(h, "extra");
+          }
+        }
+        /* Cleo comments rarely, on a pattern and not on every tap */
+        const story = [];
+        function heard(h, g) {
+          story.push(h + g);
+          if (story.length > 8) story.shift();
+          const p = beatAt(performance.now());
+          if (p - run.talk < 7) return;
+          const n = (k) => story.slice(-6).filter((x) => x === k).length;
+          let k = null;
+          for (const x of HANDS) {
+            if (n(x + "missed") >= 2) k = "miss" + x;
+            else if (n(x + "late") >= 2) k = "late" + x;
+            else if (n(x + "early") >= 2) k = "early" + x;
+          }
+          if (!k && n("Lextra") + n("Rextra") >= 3) k = "extra";
+          if (!k && story.slice(-5).every((x) => x.endsWith("ok")) && story.length >= 5) k = "both";
+          if (!k) return;
+          run.talk = p;
+          say(
+            ...pick(k).concat([""]).slice(0, 2),
+            k === "both" ? "laugh" : k === "extra" ? "shock" : "smirk",
+          );
+        }
+
+        /* ---------- stopping and going on ---------- */
+        function halt(why, bar) {
+          if (mode === "demo") return home(["I stopped.", "Even I need a break sometimes."]);
+          if (mode !== "play") return;
+          /* Go back to the start of this bar and forget its taps, so a pause never costs anything. */
+          const p = run.ready ? beatAt(run.frame) : run.from;
+          const b = bar || Math.max(1, Math.floor(Math.max(p, run.from) / 4) + 1),
+            from = Math.min(LEVELS[level].bars.length, b - 1) * 4;
+          stopClock();
+          ev.forEach((e) => {
+            if (e.at >= from) delete game.taps[e.i];
+          });
+          game.extras = game.extras.filter((x) => (x.bar - 1) * 4 < from);
+          game.from = from;
+          game.pauses.push({ why, bar: from / 4 + 1 });
+          mode = "pause";
+          keep();
+          const t =
+            why === "quiet"
+              ? pick("quiet")
+              : why === "button"
+                ? ["Paused.", "The song is holding its breath. Dramatic."]
+                : why === "sound"
+                  ? [
+                      "The sound went away, so I stopped the song.",
+                      "Not your fault. Nothing is lost.",
+                    ]
+                  : [
+                      "You looked away, so I stopped the song.",
+                      "Nothing is lost. We go back to the start of the bar.",
+                    ];
+          say(t[0], t[1], "soft");
+          paint();
+          readyAt = performance.now() + (why === "button" ? 0 : 500);
+        }
+        function resume() {
+          mode = "play";
+          recent.L = [];
+          recent.R = [];
+          story.length = 0;
+          feedback("L");
+          feedback("R");
+          say(
+            game.from
+              ? "From the start of the bar. Four clicks, then you."
+              : "Four clicks, then you.",
+            TOUCH ? "Left side, right side. That's all." : "F is left, J is right. That's all.",
+            "soft",
+          );
+          paint();
+          put(game.from - 4.4);
+          if ($("stage").getBoundingClientRect().top < 0 || TOUCH)
+            $("stage").scrollIntoView({ block: "start" });
+          go(game.from, false);
+        }
+        function start() {
+          const now = new Date();
+          game = {
+            id: "h" + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+            level,
+            speed,
+            startedAt: now.toISOString(),
+            from: 0,
+            taps: {},
+            extras: [],
+            pauses: [],
+          };
+          done = null;
+          lastSaved = "";
+          saved();
+          resume();
+        }
+        function demo() {
+          stopClock();
+          game = null;
+          done = null;
+          mode = "demo";
+          say(
+            "My turn. Watch the frames.",
+            "Each block is played when it fills the frame.",
+            "smirk",
+          );
+          paint();
+          put(-4.4);
+          go(0, true);
+        }
+        function keep() {
+          mem.set("tth.draft", JSON.stringify({ t: Date.now(), game }));
+        }
+        function record(g, quit) {
+          const L = LEVELS[g.level],
+            list = events(L),
+            now = new Date(),
+            own = sharedLag(list, g.taps),
+            by = Object.values(g.taps).findLast((t) => t.by)?.by || null,
+            old = by ? +mem.get(lagKey(by)) || 0 : 0,
+            lag = own ?? Math.max(-LAGMAX, Math.min(LAGMAX, old)),
+            r = judge(list, g.taps, g.extras, lag);
+          if (own != null && by) mem.set(lagKey(by), Math.round(own));
+          return {
+            v: 1,
+            id: g.id,
+            at: now.toISOString(),
+            startedAt: g.startedAt,
+            day: localDay(now),
+            level: g.level + 1,
+            levelId: L.id,
+            levelTitle: L.title,
+            part: L.part,
+            result: quit ? "skip" : passes(r) ? "pass" : "fail",
+            speed: g.speed,
+            bpm: Math.round(L.bpm * SPEED[g.speed]),
+            planned: list.length,
+            asked: r.taps.length,
+            left: r.left,
+            right: r.right,
+            together: r.together,
+            lagMs: Math.round(lag),
+            lagFrom: own != null ? "this try" : old ? "earlier try" : "none",
+            windowMs: WINDOW,
+            clock: g.clock || clock.how,
+            soundLateMs: g.soundLate ?? clock.late,
+            soundOn: sound,
+            by,
+            width: innerWidth,
+            pauses: g.pauses,
+            extras: g.extras.slice(0, 200),
+            taps: r.taps,
+          };
+        }
+        function finish(quit) {
+          stopClock();
+          const r = record(game, quit),
+            g = game;
+          mem.del("tth.draft");
+          game = null;
+          readyAt = performance.now() + 900;
+          store(r);
+          if (quit) {
+            home([
+              pick("quit"),
+              r.asked
+                ? "I saved what you played as a skip. No grade."
+                : "I saved it as a skip. No grade, no shame.",
+            ]);
+            cleo("soft");
+            return;
+          }
+          done = r;
+          mode = "done";
+          level = g.level;
+          const a = r.left.onTime + r.right.onTime,
+            prev = all().filter((t) => t.level === r.level && t.id !== r.id)[0],
+            twice = r.result === "pass" && prev?.result === "pass";
+          const worse = [r.left, r.right].map((h) => h.onTime / (h.asked || 1)),
+            weak = worse[0] < worse[1] ? "Left" : "Right";
+          say(
+            pick(r.result === "fail" ? "fail" : a === r.asked ? "perfect" : "pass"),
+            r.result === "fail"
+              ? `${weak} hand had the harder day.`
+              : twice && r.level <= TOP
+                ? `Two passes in a row. Bored? Level ${r.level + 1} is open.`
+                : "",
+            r.result === "fail" ? "soft" : "laugh",
+          );
+          paint();
+          $("start")?.focus({ preventScroll: true });
+        }
+
+        /* ---------- screens ---------- */
+        /* Cleo: hoodie, hair and cube stay, the face changes */
+        const FACE = {
+          smirk: `<path d="M365 372 L438 380 M498 345 C520 312 560 315 578 340" stroke-width="19"/>@<path d="M425 512 C460 525 495 520 525 492"/>`,
+          laugh: `<path d="M365 352 C385 330 420 330 440 350 M498 350 C520 330 555 330 575 352" stroke-width="19"/><path d="M382 424 C392 402 418 402 428 424 M510 424 C520 402 546 402 556 424" stroke-width="10"/><path d="M412 486 C450 500 490 500 526 484 C522 560 420 560 412 486Z" fill="#7c2230"/>`,
+          shock: `<path d="M362 335 C385 315 420 315 442 332 M496 332 C520 315 555 315 578 335" stroke-width="17"/>@<ellipse cx="467" cy="516" rx="22" ry="28" fill="#7c2230"/>`,
+          soft: `<path d="M366 366 C385 350 420 350 440 364 M498 364 C520 350 555 350 574 366" stroke-width="17"/>@<path d="M420 498 C450 526 490 526 520 498"/>`,
+        };
+        const EYES = `<g class="eyes"><circle cx="405" cy="420" r="17" fill="#3a2a22"/><circle cx="533" cy="420" r="17" fill="#3a2a22"/><circle cx="411" cy="414" r="5" fill="#fff" stroke="none"/><circle cx="539" cy="414" r="5" fill="#fff" stroke="none"/></g>`;
+        function cleo(f) {
+          $("cleo").innerHTML =
+            `<g fill="none" stroke="#3a2a22" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M290 470C230 330 270 170 440 150C620 140 690 280 640 470C660 520 640 560 610 560L320 560C280 550 270 520 290 470Z" fill="#c8642d"/>
+ <path d="M450 155C420 110 490 95 465 55C450 30 500 15 510 40" stroke="#c8642d" stroke-width="20"/>
+ <path d="M420 540V610H510V540" fill="#f6d3b8"/>
+ <path d="M200 890C200 720 270 630 400 600C430 650 500 650 530 600C660 630 730 720 730 890Z" fill="#f08a34"/><path d="M385 605C400 690 530 690 545 605"/>
+ <path d="M335 370C330 250 600 250 598 370C600 490 540 570 467 572C395 570 335 490 335 370Z" fill="#f9dcc4"/>
+ <path d="M328 385C330 260 420 220 480 235C450 270 400 300 345 318M480 235C540 235 610 280 606 390C590 330 540 280 480 235Z" fill="#c8642d"/>
+ ${FACE[f].replace("@", EYES)}<path d="M467 440C462 460 460 468 472 470"/>
+ <path d="M368 465l10 14M384 463l10 14M546 463l10 14M562 461l10 14" stroke="#e58a70" stroke-width="5"/>
+ <path d="M585 265l45-14l42 18v48l-44 16l-43-18ZM585 265l43 18v50M628 283l44-14" fill="#f59a3c"/></g>`;
+        }
+        function say(a, b, face) {
+          $("say").children[0].textContent = a;
+          $("say").children[1].textContent = b || "";
+          cleo(face || "smirk");
+        }
+        /* Her eyes follow the hand that plays next. Between songs she looks at you. */
+        let eyes = "";
+        function look(p) {
+          const e = p == null ? null : ev.find((x) => x.at > p - 0.15 && !(game && game.taps[x.i])),
+            two = e && ev.some((x) => x.at === e.at && x.hand !== e.hand),
+            bob = p == null || CALM.matches ? 0 : Math.max(0, 1 - (((p % 1) + 1) % 1) * 3) * 6;
+          const g = $("cleo").querySelector(".eyes"),
+            wide = innerWidth >= 820, // the lanes are beside her, or under her
+            side = !e || two ? 0 : e.hand === "L" ? -1 : 1,
+            v = !e ? "" : wide ? `translate(${8 + side * 5} 5)` : `translate(${side * 9} 9)`;
+          if (g && eyes !== v) g.setAttribute("transform", (eyes = v));
+          $("cleo").firstElementChild?.setAttribute(
+            "transform",
+            bob ? `translate(0 ${bob.toFixed(1)})` : "",
+          );
+        }
+        function keys() {
+          const best = passed(),
+            pads = mode === "play" || mode === "demo" || mode === "pause";
+          $("ask").textContent = pads
+            ? mode === "demo"
+              ? "Watch and listen."
+              : TOUCH
+                ? "Tap anywhere on the left or right half."
+                : "Press when the block fills the frame."
+            : "Pick a level. All of them are open.";
+          const had = document.activeElement?.id;
+          $("keys").innerHTML = pads
+            ? HANDS.map(
+                (h) =>
+                  `<div class="key ${h}" id="pad${h}"><b>${TOUCH ? (h === "L" ? "Left" : "Right") : `<kbd>${h === "L" ? "F" : "J"}</kbd>`}</b><small>${h === "L" ? "low note" : "chord"}</small></div>`,
+              ).join("")
+            : LEVELS.map(
+                (L, i) =>
+                  `<button type="button" class="key" id="k${i}" data-l="${i}" aria-pressed="${i === level}" aria-label="Level ${i + 1}, ${esc(L.title)}${best.has(i) ? ", passed" : ""}"><b>${i + 1}</b><small>${best.has(i) ? "pass" : ""}</small></button>`,
+              ).join("");
+          if (/^k\d$/.test(had || "")) $(had)?.focus({ preventScroll: true });
+        }
+        function acts(list) {
+          $("acts").innerHTML = list
+            .map(
+              ([id, t, go]) =>
+                `<button type="button" class="btn ${go ? "go" : ""}" id="${id}">${esc(t)}</button>`,
+            )
+            .join("");
+        }
+        function report(r) {
+          const row = (h, k) => {
+            const x = r[k];
+            const dots = r.taps
+              .filter((t) => t.hand === h && t.ms != null)
+              .map((t) => `<u class="${t.grade}" style="left:${pct(t.ms)}%"></u>`)
+              .join("");
+            const more = [x.missed && `${x.missed} missed`, x.extra && `${x.extra} extra`].filter(
+              Boolean,
+            );
+            return `<div><h3><span>${HAND[h]}</span><span>${x.onTime} of ${x.asked} on time</span></h3><span class="ruler">${zone}${dots}</span><span class="ends"><span>early</span><span>late</span></span><p>${x.medianMs == null ? "<b>No taps</b>" : `Usually <b>${drift(x.medianMs)}</b>`}${more.length ? `, ${more.join(", ")}` : ""}.</p></div>`;
+          };
+          const a = r.together.apartMs;
+          const both =
+            r.together.pairs >= 3
+              ? `<p>Your hands land <b>${a} ms</b> apart. ${a < 40 ? "That sounds like one hit." : a < 90 ? "Close, with a tiny echo." : "That sounds like two hits."}</p>`
+              : "";
+          const lag =
+            Math.abs(r.lagMs) >= 40
+              ? `<p>Both hands were ${drift(r.lagMs)} together. That's often the device, so I didn't count it.</p>`
+              : "";
+          $("report").innerHTML =
+            row("L", "left") + row("R", "right") + (both || lag ? `<div>${both}${lag}</div>` : "");
+        }
+        function paint() {
+          const L = LEVELS[level],
+            moving = mode === "play" || mode === "demo";
+          document.body.classList.toggle("busy", mode === "play");
+          document.body.classList.toggle("pads", moving || mode === "pause");
+          $("speed").textContent = `Speed ×${SPEED[speed]}`;
+          $("speed").setAttribute("aria-label", `Speed: ${speed}. Press to change`);
+          $("speed").disabled = mode === "play" || mode === "pause" || mode === "demo";
+          $("speed").style.opacity = $("speed").disabled ? 0.45 : 1;
+          $("sound").textContent = sound ? "Sound on" : "Sound off";
+          $("sound").setAttribute("aria-pressed", sound);
+          $("head").textContent =
+            mode === "done"
+              ? done.result === "pass"
+                ? "Pass"
+                : "Not yet"
+              : moving
+                ? "Get ready"
+                : mode === "pause"
+                  ? `Bar ${game.from / 4 + 1}`
+                  : L.title;
+          $("info").textContent =
+            mode === "done" ? `${L.title}, ${L.about.toLowerCase()}` : L.about;
+          $("lanes").hidden = mode === "done";
+          $("report").hidden = mode !== "done";
+          $("count").textContent = "";
+          if (mode === "home")
+            acts([
+              ["start", "Start", 1],
+              ["demo", "Play it for me"],
+            ]);
+          if (mode === "play") acts([["pause", "Pause"]]);
+          if (mode === "demo") acts([["home", "Stop"]]);
+          if (mode === "pause")
+            acts([
+              ["resume", "Go on", 1],
+              ["stop", "Enough for now"],
+            ]);
+          if (mode === "done") {
+            acts([
+              ["start", "Play again", 1],
+              ...(level < TOP ? [["up", `Try level ${level + 2}`]] : []),
+              ["home", "Back to the song"],
+            ]);
+            report(done);
+          } else {
+            build();
+            put(mode === "pause" ? game.from : 0);
+          }
+          keys();
+          if (!moving) look(null);
+        }
+        function home(greet) {
+          stopClock();
+          mode = "home";
+          done = null;
+          game = null;
+          recent.L = [];
+          recent.R = [];
+          feedback("L");
+          feedback("R");
+          const L = LEVELS[level];
+          if (greet) say(greet[0], greet[1], "smirk");
+          else
+            say(
+              `Level ${level + 1}: ${L.title}.`,
+              [
+                "Blocks on one line? Press both hands at the same time.",
+                "Left hand plays once and goes back to sleep. Right hand works.",
+                "The chorus. Left hand now has two jobs per bar. Poor thing.",
+                "Left, right, left, right. Like ping-pong with yourself.",
+              ][level],
+              "smirk",
+            );
+          paint();
+        }
+        function setLevel(i) {
+          level = i;
+          ev = events(LEVELS[i]);
+          touched = true;
+          mem.set("tth.level", i);
+          home();
+        }
+
+        /* ---------- saving: device first, then the database ----------
+   Every finished try gets its own key on this device and leaves it only when the database says yes. */
+        const OUT = "tth.out.",
+          waiting = new Map(),
+          mine = new Map(),
+          remote = new Map();
+        let db = null,
+          dbState = "wait",
+          busy = false,
+          heardDb = false,
+          slow = false,
+          onDevice = true,
+          retry = 0,
+          tries = 0,
+          lastSaved = "";
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k.startsWith(OUT)) {
+              const r = JSON.parse(localStorage.getItem(k));
+              if (r?.id) waiting.set(r.id, r);
+            }
+          }
+        } catch {}
+        const all = () =>
+          [...new Map([...remote, ...mine, ...waiting]).values()].sort((a, b) =>
+            a.at < b.at ? 1 : -1,
+          );
+        const passed = () =>
+          new Set(
+            all()
+              .filter((t) => t.result === "pass")
+              .map((t) => t.level - 1),
+          );
+        function store(r) {
+          waiting.set(r.id, r);
+          mine.set(r.id, r);
+          onDevice = mem.set(OUT + r.id, JSON.stringify(r));
+          lastSaved = "";
+          tries = 0;
+          book();
+          saved();
+          flush();
+        }
+        const limit = (p, ms) =>
+          Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), ms))]);
+        async function flush() {
+          clearTimeout(retry);
+          if (busy || !db || !waiting.size) return saved();
+          busy = true;
+          saved();
+          let failed = false;
+          for (const [id, r] of [...waiting]) {
+            try {
+              await limit(db.doc("tries/" + id).set(r), 15000);
+              waiting.delete(id);
+              mem.del(OUT + id);
+              lastSaved = id;
+            } catch (e) {
+              failed = true;
+              if (e?.code !== "invalid_argument") break;
+            }
+          }
+          busy = false;
+          book();
+          if (failed) retry = setTimeout(flush, Math.min(60000, 4000 * 2 ** tries++));
+          else if (waiting.size) return flush();
+          saved();
+        }
+        function saved() {
+          const n = waiting.size,
+            it = n === 1 ? "This try is" : `${n} tries are`;
+          $("save").textContent = !n
+            ? lastSaved
+              ? "Saved in the notebook."
+              : ""
+            : !onDevice
+              ? "Not saved yet. Please keep this page open, I'm still trying."
+              : busy && !tries
+                ? "Saving…"
+                : dbState === "off"
+                  ? `${it} safe on this device. I'll send ${n === 1 ? "it" : "them"} next time you open the page.`
+                  : `${it} safe on this device. I'm still trying to reach the notebook.`;
+        }
+        addEventListener("online", () => {
+          tries = 0;
+          flush();
+        });
+
+        async function connect() {
+          const t = setTimeout(() => {
+            slow = true;
+            book();
+            saved();
+          }, 10000);
+          try {
+            db = (await window.claude?.use?.("db")) || null;
+          } catch {
+            db = null;
+          }
+          dbState = db ? "on" : "off";
+          if (!db) {
+            clearTimeout(t);
+            slow = true;
+            book();
+            saved();
+            return;
+          }
+          flush();
+          try {
+            db.collection("tries")
+              .orderBy("at", "desc")
+              .limit(300)
+              .onSnapshot(
+                (s) => {
+                  if (s.metadata?.fromCache && !s.docs.length) return;
+                  remote.clear();
+                  s.docs.forEach((d) => {
+                    const r = d.data();
+                    if (r && Array.isArray(r.taps)) remote.set(d.id, { ...r, id: d.id });
+                  });
+                  if (!s.metadata?.fromCache) {
+                    clearTimeout(t);
+                    heardDb = true;
+                    slow = false;
+                    mine.forEach((_, id) => {
+                      if (!waiting.has(id)) mine.delete(id);
+                    });
+                  }
+                  if (!touched && mode === "home" && remote.size) {
+                    level = Math.min(TOP, Math.max(0, (+all()[0].level || 1) - 1));
+                    ev = events(LEVELS[level]);
+                    touched = true;
+                    home();
+                  }
+                  book();
+                  if (mode === "home" || mode === "done") keys();
+                },
+                () => {
+                  clearTimeout(t);
+                  slow = true;
+                  book();
+                },
+              );
+          } catch {
+            clearTimeout(t);
+            slow = true;
+            book();
+          }
+        }
+
+        /* ---------- notebook ---------- */
+        function book() {
+          const T = all(),
+            P = T.filter((t) => t.asked > 0);
+          $("lead").textContent = T.length
+            ? "Every try lands here, and I can read it from our chat. I also see which hand is late. Both hands, actually. I see everything." +
+              (slow && !heardDb ? " Right now I can't reach the older ones." : "")
+            : heardDb
+              ? "Empty. Play one round and I'll start writing."
+              : slow
+                ? "I can't reach the notebook right now. You can still play, and your tries wait on this device."
+                : "Looking for my pen…";
+          $("book").hidden = !T.length;
+          if (!T.length) return;
+          const near = P.slice(0, 10),
+            sum = (k, f) => near.reduce((s, t) => s + (+t[k]?.[f] || 0), 0),
+            pc = (k) =>
+              sum(k, "asked") ? Math.round((sum(k, "onTime") / sum(k, "asked")) * 100) + "%" : "–";
+          $("figs").innerHTML = [
+            [T.length, T.length === 1 ? "try saved" : "tries saved"],
+            [pc("left"), "left hand on time"],
+            [pc("right"), "right hand on time"],
+          ]
+            .map(([a, b]) => `<div><b class="big">${esc(a)}</b><span>${b}</span></div>`)
+            .join("");
+          const med = (k) =>
+            median(near.map((t) => t[k]?.medianMs).filter((x) => typeof x === "number"));
+          const apart = median(
+            near
+              .filter((t) => t.together?.pairs >= 3)
+              .map((t) => +t.together.apartMs)
+              .filter(Number.isFinite),
+          );
+          $("drift").innerHTML =
+            [
+              ["Left hand", med("left")],
+              ["Right hand", med("right")],
+            ]
+              .map(
+                ([n, m]) =>
+                  `<li><div><span>${n}</span><b>${drift(m)}</b></div><span class="ruler">${zone}${m == null ? "" : `<u style="left:${pct(m)}%"></u>`}</span></li>`,
+              )
+              .join("") +
+            (apart == null
+              ? ""
+              : `<li><div><span>Hands apart when they should meet</span><b>${Math.round(apart)} ms</b></div></li>`);
+          $("log").innerHTML = T.slice(0, 8)
+            .map((t) => {
+              const d = new Date(t.at),
+                when = isNaN(d)
+                  ? ""
+                  : d.toLocaleString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+              const res = ["pass", "fail", "skip"].includes(t.result) ? t.result : "skip";
+              return `<li><span>${esc(t.level)}. ${esc(t.levelTitle || "")}${t.speed && t.speed !== "normal" ? ", " + esc(t.speed) : ""}</span><em class="${res}">${{ pass: "Pass", fail: "Not yet", skip: "Skip" }[res]}</em><small>${esc(when)}${waiting.has(t.id) ? ", on this device" : ""}</small><small>L ${esc(t.left?.onTime ?? 0)}/${esc(t.left?.asked ?? 0)}, R ${esc(t.right?.onTime ?? 0)}/${esc(t.right?.asked ?? 0)}</small></li>`;
+            })
+            .join("");
+        }
+
+        /* ---------- input ---------- */
+        document.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b || performance.now() < readyAt) return;
+          if (b.dataset.l) return setLevel(+b.dataset.l);
+          ({
+            start,
+            demo,
+            resume,
+            pause: () => halt("button"),
+            stop: () => finish(true),
+            up: () => setLevel(level + 1),
+            home: () => home(),
+            speed: () => {
+              const k = Object.keys(SPEED);
+              speed = k[(k.indexOf(speed) + 1) % k.length];
+              mem.set("tth.speed", speed);
+              paint();
+            },
+            sound: () => {
+              sound = !sound;
+              mem.set("tth.sound", sound ? "on" : "off");
+              if (bus) bus.gain.value = sound ? 0.85 : 0;
+              $("sound").textContent = sound ? "Sound on" : "Sound off";
+              $("sound").setAttribute("aria-pressed", sound);
+            },
+          })[b.id]?.();
+        });
+        /* A held key repeats, sometimes without saying so. Only a fresh press counts. */
+        const down = new Set();
+        document.addEventListener("keydown", (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const h = { KeyF: "L", KeyJ: "R" }[e.code]; // the place on the keyboard, so any language works
+          if (h) {
+            e.preventDefault();
+            if (e.repeat || down.has(e.code)) return;
+            down.add(e.code);
+            return tap(h, e, "key");
+          }
+          if (e.repeat) return;
+          if (mode !== "play" && mode !== "pause" && /^[1-4]$/.test(e.key))
+            return setLevel(+e.key - 1);
+          if (e.key === "Escape" && mode === "play") return halt("button");
+          if ((e.key === "Enter" || e.key === " ") && !e.target.closest?.("button")) {
+            const b = $("pause") || $("resume") || $("start");
+            if (b) {
+              e.preventDefault();
+              b.click();
+            }
+          }
+        });
+        document.addEventListener("keyup", (e) => down.delete(e.code));
+        /* Fingers: anywhere on the left or right half. Mouse: on the lanes or the keys. */
+        document.addEventListener("pointerdown", (e) => {
+          if (e.target.closest?.("button, a")) return;
+          const on = e.target.closest?.("#lanes, .key"),
+            finger = e.pointerType !== "mouse";
+          if (!(on || (finger && mode === "play"))) return;
+          if (!finger && e.button) return;
+          const box = finger ? { left: 0, width: innerWidth } : $("keys").getBoundingClientRect();
+          tap(e.clientX < box.left + box.width / 2 ? "L" : "R", e, finger ? "touch" : "mouse");
+        });
+        document.addEventListener(
+          "touchstart",
+          (e) => {
+            if (mode === "play" && !e.target.closest?.("button, a") && e.cancelable)
+              e.preventDefault();
+          },
+          { passive: false },
+        );
+        const away = () => {
+          down.clear();
+          if (mode === "play" || mode === "demo") halt("focus");
+        };
+        addEventListener("blur", away);
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) away();
+          else flush();
+        });
+
+        /* ---------- boot ---------- */
+        function boot(hot) {
+          let g = hot?.game,
+            t = Date.now();
+          if (!g)
+            try {
+              const d = JSON.parse(mem.get("tth.draft"));
+              g = d?.game;
+              t = d?.t || 0;
+            } catch {}
+          const good = g && LEVELS[g.level] && g.taps && Array.isArray(g.extras) && SPEED[g.speed],
+            some = good && Object.values(g.taps).some((x) => x.raw != null);
+          if (some && Date.now() - t < 30 * 60000) {
+            level = g.level;
+            ev = events(LEVELS[level]);
+            touched = true;
+            game = g;
+            const lastBar = Math.max(...ev.filter((e) => g.taps[e.i]).map((e) => e.bar));
+            game.from = Math.min(LEVELS[level].bars.length, lastBar - 1) * 4;
+            ev.forEach((e) => {
+              if (e.at >= game.from) delete game.taps[e.i];
+            });
+            game.extras = game.extras.filter((x) => (x.bar - 1) * 4 < game.from);
+            game.pauses = [...(g.pauses || []), { why: "reload", bar: game.from / 4 + 1 }];
+            mode = "pause";
+            say("You left in the middle.", "I kept your place. Go on, or not.", "soft");
+            feedback("L");
+            feedback("R");
+            paint();
+          } else {
+            if (some) store({ ...record(g, true), closed: true });
+            mem.del("tth.draft");
+            home(
+              level
+                ? null
+                : [
+                    "Hi, tester. This one needs two hands.",
+                    TOUCH
+                      ? "Tap left and right here to hear them. I'm watching."
+                      : "Press F and J to hear them. I'm watching both.",
+                  ],
+            );
+          }
+          book();
+          connect();
+        }
+        new ResizeObserver(() => {
+          if (mode === "done") return;
+          build();
+          if (!run) put(mode === "pause" ? game.from : 0);
+        }).observe($("lanes"));
+        window.claude?.hot?.snapshot?.(() => ({
+          game: mode === "play" || mode === "pause" ? game : null,
+        }));
+        const h = window.claude?.hot;
+        if (h?.ready) h.ready(boot);
+        else boot(h?.data);
+      }
+    </script>
+  </body>
+</html>
